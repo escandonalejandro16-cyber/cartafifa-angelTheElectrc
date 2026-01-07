@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Alejandro Escandon - Dual Network Edition</title>
+<style>
+  * { box-sizing: border-box; }
+  
+  body {
+    margin: 0;
+    height: 100vh;
+    background-color: #331515;
+    /* FONDO DE LADRILLOS GLOBAL */
+    background-image: 
+      linear-gradient(335deg, #220d0d 23px, transparent 23px),
+      linear-gradient(155deg, #3d1a1a 23px, transparent 23px),
+      linear-gradient(335deg, #220d0d 23px, transparent 23px),
+      linear-gradient(155deg, #3d1a1a 23px, transparent 23px);
+    background-size: 58px 58px;
+    background-position: 0px 2px, 4px 35px, 29px 31px, 34px 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Arial Black', sans-serif;
+    overflow: hidden;
+  }
+
+  /* --- EFECTO PARED ROTA --- */
+  .wall-hole {
+    position: fixed;
+    top: 75%; /* BAJADO: de 50% a 75% */
+    transform: translateY(-50%);
+    width: 150px; /* MÁS PEQUEÑO: de 250px a 150px */
+    height: 270px; /* MÁS PEQUEÑO: de 450px a 270px */
+    background: #000; /* Fondo oscuro dentro del hueco */
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border: 2px solid #220d0d;
+    box-shadow: inset 0 0 50px #000;
+  }
+
+  /* Forma irregular de rotura para el lado izquierdo */
+  .hole-left {
+    left: -15px;
+    clip-path: polygon(0% 0%, 85% 5%, 100% 25%, 80% 50%, 100% 75%, 85% 95%, 0% 100%);
+  }
+
+  /* Forma irregular de rotura para el lado derecho */
+  .hole-right {
+    right: -15px;
+    clip-path: polygon(15% 5%, 100% 0%, 100% 100%, 15% 95%, 0% 75%, 20% 50%, 0% 25%);
+  }
+
+  .hole-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 10px #00ff00); /* Brillo verde estilo Matrix */
+  }
+
+  /* Canvas para los cables serpiente del FONDO */
+  #bgCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    z-index: 1;
+  }
+
+  /* --- CARTA FIFA --- */
+  .card-container {
+    position: relative;
+    width: 380px; 
+    height: 590px; 
+    background: #111;
+    border: 4px solid #ffcc00;
+    clip-path: polygon(
+      0% 12%, 20% 0%, 40% 12%, 60% 0%, 80% 12%, 100% 0%, 
+      100% 88%, 80% 100%, 60% 88%, 40% 100%, 20% 88%, 0% 100%
+    );
+    box-shadow: 0 0 60px rgba(0, 0, 0, 1);
+    z-index: 10;
+    overflow: hidden;
+    transition: transform 0.3s ease;
+  }
+
+  #cardCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 2;
+  }
+
+  .player-rating {
+    position: absolute; 
+    top: 90px; left: 35px; color: #fff; z-index: 25;
+    text-shadow: 3px 3px 0px #000;
+  }
+  .rating-value { font-size: 70px; display: block; line-height: 0.8; color: #ffcc00; }
+  .rating-pos { font-size: 16px; display: block; border-top: 2px solid #fff; margin-top: 5px; }
+
+  .player-img-tag {
+    position: absolute; 
+    top: 20px; 
+    right: -40px; 
+    width: 450px; 
+    height: 450px; 
+    object-fit: contain; 
+    z-index: 10; 
+    filter: drop-shadow(0 20px 25px rgba(0,0,0,0.8));
+    transition: all 0.5s ease;
+  }
+
+  .player-name {
+    position: absolute; 
+    top: 375px; width: 100%; text-align: center;
+    color: #fff; font-size: 22px; text-transform: uppercase;
+    z-index: 25; letter-spacing: 4px;
+    background: rgba(0,0,0,0.85); padding: 10px 0;
+  }
+
+  /* --- NUEVOS ICONOS SOCIALES --- */
+  .social-icons {
+    position: absolute;
+    top: 485px; /* Justo debajo de la franja del nombre */
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    z-index: 30;
+  }
+
+  .social-icons a {
+    transition: transform 0.2s ease;
+  }
+
+  .social-icons a:hover {
+    transform: scale(1.2);
+  }
+
+  .icon-img {
+    width: 35px;
+    height: 35px;
+    filter: drop-shadow(0 0 5px rgba(255, 204, 0, 0.6));
+    object-fit: contain;
+  }
+
+  .player-stats {
+    position: absolute; 
+    bottom: 100px; width: 85%; left: 7.5%;
+    display: flex; justify-content: space-around; 
+    color: #fff; z-index: 25;
+    background: rgba(20,20,20,0.95); padding: 10px;
+    border: 1px solid #444;
+  }
+  .stat-col { text-align: center; }
+  .stat-label { font-size: 12px; display: block; color: #ffcc00; }
+  .stat-num { font-size: 20px; display: block; font-weight: bold; }
+  .divider { width: 1px; background: #555; height: 30px; margin-top: 5px; }
+
+  /* --- AJUSTES RESPONSIVE (MÓVIL) --- */
+  @media (max-width: 600px) {
+    .card-container {
+      transform: scale(0.65); /* Escala la carta para que no se corte en móviles */
+    }
+    .wall-hole {
+      width: 100px;  /* Aún más pequeños en móvil */
+      height: 180px;
+      top: 85%;      /* Más abajo todavía en pantallas pequeñas */
+    }
+  }
+
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="wall-hole hole-left">
+  <img src="aparicion/1.png" id="imgAnimLeft" class="hole-img">
+</div>
+
+<div class="wall-hole hole-right">
+  <img src="aparicion/1.png" id="imgAnimRight" class="hole-img">
+</div>
+
+<div class="card-container">
+  <canvas id="cardCanvas"></canvas>
+
+  <div class="player-rating">
+    <span class="rating-value">85</span>
+    <span class="rating-pos">MASTER</span>
+  </div>
+
+  <img src="img1.PNG" alt="Alejandro" class="player-img-tag">
+
+  <div class="player-name">Angel The electric</div>
+
+  <div class="social-icons">
+    <a href="https://www.instagram.com/angelescandonv/" target="_blank">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/a/a5/Instagram_icon.png" class="icon-img" alt="Instagram">
+    </a>
+    <a href="https://wa.me/3172705762" target="_blank">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" class="icon-img" alt="WhatsApp">
+    </a>
+  </div>
+
+  <div class="player-stats">
+    <div class="stat-col"><span class="stat-num">89</span><span class="stat-label">NET</span></div>
+    <div class="divider"></div>
+    <div class="stat-col"><span class="stat-num">79</span><span class="stat-label">UTP</span></div>
+    <div class="divider"></div>
+    <div class="stat-col"><span class="stat-num">85</span><span class="stat-label">SPD</span></div>
+  </div>
+</div>
+
+<script>
+// --- CONFIGURACIÓN DE ANIMACIÓN DE FOTOGRAMAS (PARED ROTA) ---
+const frames = [
+  "aparicion/1.png",
+  "aparicion/2.png",
+  "aparicion/3.png",
+  "aparicion/4.png",
+  "aparicion/5.png"
+];
+let currentFrame = 0;
+const imgLeft = document.getElementById('imgAnimLeft');
+const imgRight = document.getElementById('imgAnimRight');
+
+function updateAparicion() {
+    currentFrame = (currentFrame + 1) % frames.length;
+    imgLeft.src = frames[currentFrame];
+    imgRight.src = frames[currentFrame];
+}
+// Cambia de fotograma cada 150ms (puedes ajustar la velocidad aquí)
+setInterval(updateAparicion, 350);
+
+
+// --- CONFIGURACIÓN DE CANVAS ---
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+const cardCanvas = document.getElementById('cardCanvas');
+const cardCtx = cardCanvas.getContext('2d');
+
+let w, h;
+const gridSize = 25;
+const snakeCables = [];
+const straightCables = [];
+let animationTimer = 0;
+
+function resize() {
+    w = bgCanvas.width = window.innerWidth;
+    h = bgCanvas.height = window.innerHeight;
+    cardCanvas.width = 380;
+    cardCanvas.height = 590;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const colors = [
+    { b: '#005cc5', l: '#3399ff' }, 
+    { b: '#eec900', l: '#fff04d' }, 
+    { b: '#d32f2f', l: '#ff6666' }, 
+    { b: '#eeeeee', l: '#ffffff' }
+];
+
+class SnakeCable {
+    constructor() { this.reset(); }
+    reset() {
+        this.x = Math.floor(Math.random() * (w / gridSize)) * gridSize;
+        this.y = Math.floor(Math.random() * (h / gridSize)) * gridSize;
+        this.segments = [];
+        this.len = 20;
+        this.dir = Math.floor(Math.random() * 4);
+        this.color = colors[Math.floor(Math.random() * colors.length)];
+    }
+    update() {
+        if (animationTimer % 4 !== 0) return; 
+        if (Math.random() > 0.9) this.dir = Math.floor(Math.random() * 4);
+        if (this.dir === 0) this.x += gridSize; 
+        else if (this.dir === 1) this.x -= gridSize;
+        else if (this.dir === 2) this.y -= gridSize; 
+        else if (this.dir === 3) this.y += gridSize;
+        if (this.x > w) this.x = 0; if (this.x < 0) this.x = w;
+        if (this.y > h) this.y = 0; if (this.y < 0) this.y = h;
+        this.segments.push({ x: this.x, y: this.y, d: this.dir });
+        if (this.segments.length > this.len) this.segments.shift();
+    }
+    drawConnector(ctx, x, y, dir) {
+        ctx.save();
+        ctx.translate(x, y);
+        const angles = [0, Math.PI, -Math.PI / 2, Math.PI / 2];
+        ctx.rotate(angles[dir]);
+        ctx.fillStyle = "rgba(220, 220, 220, 0.95)";
+        ctx.strokeStyle = "#888";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(0, -10, 28, 20, 3); 
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#FFD700";
+        for (let i = 0; i < 8; i++) { ctx.fillRect(20, -8 + (i * 2), 6, 1.2); }
+        ctx.restore();
+    }
+    draw(ctx) {
+        if (this.segments.length === 0) return;
+        ctx.lineWidth = 10; ctx.strokeStyle = this.color.b;
+        ctx.beginPath();
+        this.segments.forEach((s, i) => { if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y); });
+        ctx.stroke();
+        const head = this.segments[this.segments.length - 1];
+        this.drawConnector(ctx, head.x, head.y, head.d);
+    }
+}
+
+class StraightCable {
+    constructor() {
+        this.x = Math.random() * 380;
+        this.color = colors[Math.floor(Math.random() * colors.length)];
+        this.speed = 0.2 + Math.random() * 0.3;
+        this.offset = Math.random() * 1000;
+    }
+    draw(ctx) {
+        let xPos = this.x + Math.sin(Date.now() / 2000 + this.offset) * 15;
+        ctx.lineWidth = 12; ctx.strokeStyle = this.color.b;
+        ctx.beginPath(); ctx.moveTo(xPos, 0); ctx.lineTo(xPos, 590); ctx.stroke();
+    }
+}
+
+for (let i = 0; i < 8; i++) snakeCables.push(new SnakeCable());
+for (let i = 0; i < 5; i++) straightCables.push(new StraightCable());
+
+function animate() {
+    animationTimer++;
+    bgCtx.clearRect(0, 0, w, h);
+    cardCtx.clearRect(0, 0, 380, 590);
+    snakeCables.forEach(c => { c.update(); c.draw(bgCtx); });
+    straightCables.forEach(c => { c.draw(cardCtx); });
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
